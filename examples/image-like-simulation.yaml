@@ -1,85 +1,12 @@
-# Reference-inspired 24-hour chart. Omitting datetime shifts the series so it
-# starts at the current hour each time the preview is loaded.
+# Enable the bundled reference-inspired 24-hour profile. Its times shift to
+# start at the current hour each time the preview is loaded.
 type: custom:weather-rain-school-card
 entity: weather.home
-name: School weather simulation
+name: School weather example
 hours_to_show: 24
 heavy_rain_threshold: 2
 morning_start: "07:30:00"
 morning_end: "08:15:00"
 afternoon_start: "15:00:00"
 afternoon_end: "15:45:00"
-simulation:
-  forecast:
-    - temperature: 10.5
-      precipitation: 0.1
-      condition: partlycloudy
-    - temperature: 10.4
-      precipitation: 0
-      condition: cloudy
-    - temperature: 9.0
-      precipitation: 0
-      condition: cloudy
-    - temperature: 9.0
-      precipitation: 0.2
-      condition: rainy
-    - temperature: 8.7
-      precipitation: 0.2
-      condition: rainy
-    - temperature: 8.0
-      precipitation: 0.5
-      condition: rainy
-    - temperature: 8.1
-      precipitation: 1.5
-      condition: rainy
-    - temperature: 8.5
-      precipitation: 3.2
-      condition: pouring
-    - temperature: 9.5
-      precipitation: 0.1
-      condition: rainy
-    - temperature: 10.0
-      precipitation: 0
-      condition: partlycloudy
-    - temperature: 9.6
-      precipitation: 0
-      condition: cloudy
-    - temperature: 10.0
-      precipitation: 0
-      condition: cloudy
-    - temperature: 10.4
-      precipitation: 0.1
-      condition: rainy
-    - temperature: 10.3
-      precipitation: 0
-      condition: partlycloudy
-    - temperature: 10.3
-      precipitation: 0
-      condition: partlycloudy
-    - temperature: 10.5
-      precipitation: 0.4
-      condition: rainy
-    - temperature: 10.8
-      precipitation: 0.7
-      condition: rainy
-    - temperature: 11.0
-      precipitation: 0.1
-      condition: cloudy
-    - temperature: 10.8
-      precipitation: 0.2
-      condition: rainy
-    - temperature: 11.0
-      precipitation: 0.8
-      condition: rainy
-    - temperature: 12.6
-      precipitation: 0.8
-      condition: rainy
-    - temperature: 12.8
-      precipitation: 0
-      condition: partlycloudy
-    - temperature: 10.9
-      precipitation: 0.1
-      condition: rainy
-    - temperature: 10.4
-      precipitation: 0
-      condition: cloudy
+example_data: true

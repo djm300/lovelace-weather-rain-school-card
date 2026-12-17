@@ -1,6 +1,16 @@
 const CARD_TAG = "weather-rain-school-card";
 const DEFAULT_HOURS = 24;
 const HOUR_MS = 60 * 60 * 1000;
+const EXAMPLE_TEMPERATURES = [10.5, 10.4, 9.0, 9.0, 8.7, 8.0, 8.1, 8.5, 9.5, 10.0, 9.6, 10.0, 10.4, 10.3, 10.3, 10.5, 10.8, 11.0, 10.8, 11.0, 12.6, 12.8, 10.9, 10.4];
+const EXAMPLE_RAINFALL = [0.1, 0, 0, 0.2, 0.2, 0.5, 1.5, 3.2, 0.1, 0, 0, 0, 0.1, 0, 0, 0.4, 0.7, 0.1, 0.2, 0.8, 0.8, 0, 0.1, 0];
+const EXAMPLE_FORECAST = EXAMPLE_TEMPERATURES.map((temperature, index) => {
+  const precipitation = EXAMPLE_RAINFALL[index];
+  return {
+    temperature,
+    precipitation,
+    condition: precipitation >= 2 ? "pouring" : precipitation > 0 ? "rainy" : "cloudy",
+  };
+});
 
 export function precipitationInMillimeters(value, unit = "mm") {
   if (value === null || value === undefined || value === "") return null;
@@ -121,7 +131,7 @@ const BaseElement = globalThis.HTMLElement ?? class {};
 export class WeatherRainSchoolCard extends BaseElement {
   static getStubConfig(_hass, entities = [], entitiesFallback = []) {
     const entity = [...entities, ...entitiesFallback].find((item) => item.startsWith("weather.")) || "weather.home";
-    return { entity, hours_to_show: DEFAULT_HOURS, heavy_rain_threshold: 2 };
+    return { entity, hours_to_show: DEFAULT_HOURS, heavy_rain_threshold: 2, example_data: false };
   }
 
   static getConfigForm() {
@@ -139,6 +149,7 @@ export class WeatherRainSchoolCard extends BaseElement {
           default: 2,
           selector: { number: { min: 0, max: 50, step: 0.1, mode: "box", unit_of_measurement: "mm/h" } },
         },
+        { name: "example_data", default: false, selector: { boolean: {} } },
         {
           type: "expandable",
           name: "commute",
@@ -160,15 +171,18 @@ export class WeatherRainSchoolCard extends BaseElement {
         name: "Card name",
         hours_to_show: "Forecast hours",
         heavy_rain_threshold: "Heavy rain threshold (mm/hour)",
+        example_data: "Use example data",
         morning_start: "Morning start",
         morning_end: "Morning end",
         afternoon_start: "Afternoon start",
         afternoon_end: "Afternoon end",
         simulation: "Simulation data (optional)",
       })[field.name],
-      computeHelper: (field) => field.name === "simulation"
-        ? "Optional test data object. Add a forecast list with temperature and precipitation values; when set, it replaces live weather data."
-        : undefined,
+      computeHelper: (field) => {
+        if (field.name === "example_data") return "Use the bundled 24-hour reference profile to compare the chart with the screenshot. Times shift to start at the current hour.";
+        if (field.name === "simulation") return "Optional custom test data object. Add a forecast list with temperature and precipitation values; when set, it replaces live weather data unless example data is enabled.";
+        return undefined;
+      },
     };
   }
 
@@ -221,10 +235,14 @@ export class WeatherRainSchoolCard extends BaseElement {
 
   _syncSubscription() {
     if (!this._config) return;
-    const hasSimulation = this._config.simulation !== undefined
+    const hasCustomSimulation = this._config.simulation !== undefined
       && this._config.simulation !== null
       && this._config.simulation !== "";
-    const key = hasSimulation
+    const hasExampleData = Boolean(this._config.example_data);
+    const hasSimulation = hasExampleData || hasCustomSimulation;
+    const key = hasExampleData
+      ? "example-data"
+      : hasCustomSimulation
       ? `simulation:${JSON.stringify(this._config.simulation)}`
       : `weather:${this._config.entity}|hourly`;
     if (this._subscriptionKey === key && (hasSimulation || this._unsubscribe || this._loading)) return;
@@ -237,7 +255,7 @@ export class WeatherRainSchoolCard extends BaseElement {
 
     if (hasSimulation) {
       try {
-        this._forecast = parseSimulationForecast(this._config.simulation);
+        this._forecast = parseSimulationForecast({ forecast: hasExampleData ? EXAMPLE_FORECAST : this._config.simulation.forecast });
       } catch (error) {
         this._error = error.message || "Invalid simulation data.";
       }
@@ -283,14 +301,16 @@ export class WeatherRainSchoolCard extends BaseElement {
     if (!this.shadowRoot || !this._config) return;
     const state = this._hass?.states?.[this._config.entity];
     const display = this._forecast.slice(0, this._config.hours_to_show);
-    const simulationMode = this._config.simulation !== undefined
+    const hasCustomSimulation = this._config.simulation !== undefined
       && this._config.simulation !== null
       && this._config.simulation !== "";
+    const simulationMode = Boolean(this._config.example_data) || hasCustomSimulation;
     const precipitationUnit = simulationMode ? "mm" : (state?.attributes?.precipitation_unit || "mm");
     const temperatureUnit = state?.attributes?.temperature_unit || this._hass?.config?.unit_system?.temperature || "°C";
     const title = this._config.name || state?.attributes?.friendly_name || "Weather and school rain forecast";
+    const simulationLabel = this._config.example_data ? "EXAMPLE DATA" : "SIMULATION";
     const subtitle = display.length
-      ? `${simulationMode ? "SIMULATION · " : ""}${display.length} hour forecast${this._config.heavy_rain_threshold > 0 ? ` · Heavy rain ≥ ${this._config.heavy_rain_threshold} mm/h` : ""}`
+      ? `${simulationMode ? `${simulationLabel} · ` : ""}${display.length} hour forecast${this._config.heavy_rain_threshold > 0 ? ` · Heavy rain ≥ ${this._config.heavy_rain_threshold} mm/h` : ""}`
       : "Hourly forecast";
     const body = this._loading
       ? '<div class="message" role="status">Loading hourly forecast…</div>'
