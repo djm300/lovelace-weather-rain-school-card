@@ -43,11 +43,11 @@ test("commute windows that cross midnight are supported", () => {
   ]);
 });
 
-test("visual editor exposes the card parameters and example data switch", () => {
+test("visual editor exposes the integration sensor and display options", () => {
   const schema = WeatherRainSchoolCard.getConfigForm().schema;
   const fields = schema.flatMap((field) => field.schema || [field]).map((field) => field.name);
-  for (const field of ["entity", "name", "hours_to_show", "heavy_rain_threshold", "example_data", "morning_start", "morning_end", "afternoon_start", "afternoon_end"]) {
+  for (const field of ["entity", "name", "hours_to_show", "example_data"]) {
     assert.ok(fields.includes(field), `missing editor field: ${field}`);
   }
-  assert.equal(WeatherRainSchoolCard.getStubConfig({}, ["weather.home"]).entity, "weather.home");
+  assert.equal(WeatherRainSchoolCard.getStubConfig({}, ["binary_sensor.school_morning_rain"]).entity, "binary_sensor.school_morning_rain");
 });

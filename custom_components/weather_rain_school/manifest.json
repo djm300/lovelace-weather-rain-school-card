@@ -1,0 +1,10 @@
+{
+  "domain": "weather_rain_school",
+  "name": "Weather Rain School",
+  "codeowners": ["@djm300"],
+  "config_flow": true,
+  "dependencies": ["weather", "frontend"],
+  "documentation": "https://github.com/djm300/lovelace-weather-rain-school-card",
+  "iot_class": "calculated",
+  "version": "1.0.0"
+}

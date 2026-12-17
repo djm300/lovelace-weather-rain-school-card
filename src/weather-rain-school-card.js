@@ -94,51 +94,33 @@ function escapeText(value) {
 const BaseElement = globalThis.HTMLElement ?? class {};
 
 export class WeatherRainSchoolCard extends BaseElement {
-  static getStubConfig(_hass, entities = [], entitiesFallback = []) {
-    const entity = [...entities, ...entitiesFallback].find((item) => item.startsWith("weather.")) || "weather.home";
-    return { entity, hours_to_show: DEFAULT_HOURS, heavy_rain_threshold: 2, example_data: false };
+  static getStubConfig(hass, entities = [], entitiesFallback = []) {
+    const candidates = [...entities, ...entitiesFallback];
+    const entity = candidates.find((item) => item.startsWith("binary_sensor.") && hass?.states?.[item]?.attributes?.weather_entity)
+      || candidates.find((item) => item.startsWith("binary_sensor.")) || "";
+    return { entity, hours_to_show: DEFAULT_HOURS, example_data: false };
   }
 
   static getConfigForm() {
     return {
       schema: [
-        { name: "entity", required: true, selector: { entity: { filter: [{ domain: "weather" }] } } },
+        { name: "entity", required: true, selector: { entity: { filter: [{ domain: "binary_sensor" }] } } },
         { name: "name", selector: { text: {} } },
         {
           name: "hours_to_show",
           default: DEFAULT_HOURS,
           selector: { number: { min: 1, max: 48, step: 1, mode: "slider" } },
         },
-        {
-          name: "heavy_rain_threshold",
-          default: 2,
-          selector: { number: { min: 0, max: 50, step: 0.1, mode: "box", unit_of_measurement: "mm/h" } },
-        },
         { name: "example_data", default: false, selector: { boolean: {} } },
-        {
-          type: "expandable",
-          name: "commute",
-          title: "School commute times",
-          flatten: true,
-          schema: [
-            { name: "morning_start", selector: { time: {} } },
-            { name: "morning_end", selector: { time: {} } },
-            { name: "afternoon_start", selector: { time: {} } },
-            { name: "afternoon_end", selector: { time: {} } },
-          ],
-        },
       ],
       computeLabel: (field) => ({
         name: "Card name",
         hours_to_show: "Forecast hours",
-        heavy_rain_threshold: "Heavy rain threshold (mm/hour)",
+        entity: "Weather Rain School sensor",
         example_data: "Use example data",
-        morning_start: "Morning start",
-        morning_end: "Morning end",
-        afternoon_start: "Afternoon start",
-        afternoon_end: "Afternoon end",
       })[field.name],
       computeHelper: (field) => {
+        if (field.name === "entity") return "Select a morning or afternoon trip sensor created by the Weather Rain School integration. Configure weather, threshold, and trip times in the integration settings.";
         if (field.name === "example_data") return "Use the bundled 24-hour reference profile to compare the chart with the screenshot. Times shift to start at the current hour.";
         return undefined;
       },
@@ -160,14 +142,13 @@ export class WeatherRainSchoolCard extends BaseElement {
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Card configuration is required");
     const entity = config.entity ?? config.weather_entity;
-    if (!entity || !String(entity).startsWith("weather.")) {
-      throw new Error("Set entity to a weather entity, for example weather.home");
+    if (!entity || !String(entity).startsWith("binary_sensor.")) {
+      throw new Error("Select a binary sensor created by the Weather Rain School integration");
     }
     this._config = {
       ...config,
       entity,
       hours_to_show: Math.max(1, Math.min(48, Number(config.hours_to_show) || DEFAULT_HOURS)),
-      heavy_rain_threshold: Math.max(0, Number(config.heavy_rain_threshold ?? 2)),
     };
     this._syncSubscription();
     this._render();
@@ -195,7 +176,8 @@ export class WeatherRainSchoolCard extends BaseElement {
   _syncSubscription() {
     if (!this._config) return;
     const hasExampleData = Boolean(this._config.example_data);
-    const key = hasExampleData ? "example-data" : `weather:${this._config.entity}|hourly`;
+    const weatherEntity = this._integrationSettings().weatherEntity;
+    const key = hasExampleData ? "example-data" : `weather:${weatherEntity || "missing"}|hourly`;
     if (this._subscriptionKey === key && (hasExampleData || this._unsubscribe || this._loading)) return;
     this._unsubscribe?.();
     this._unsubscribe = null;
@@ -207,6 +189,12 @@ export class WeatherRainSchoolCard extends BaseElement {
     if (hasExampleData) {
       this._forecast = getExampleForecast();
       this._loading = false;
+      this._render();
+      return;
+    }
+    if (!weatherEntity) {
+      this._loading = false;
+      this._error = "Select a sensor from the Weather Rain School integration.";
       this._render();
       return;
     }
@@ -226,7 +214,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       this._render();
     }, {
       type: "weather/subscribe_forecast",
-      entity_id: this._config.entity,
+      entity_id: weatherEntity,
       forecast_type: "hourly",
     }).then((unsubscribe) => {
       if (generation !== this._generation) {
@@ -244,16 +232,33 @@ export class WeatherRainSchoolCard extends BaseElement {
     });
   }
 
+  _integrationSettings() {
+    const selected = this._hass?.states?.[this._config?.entity];
+    const weatherEntity = selected?.attributes?.weather_entity;
+    const related = Object.values(this._hass?.states || {}).filter((item) => item.attributes?.weather_entity === weatherEntity);
+    const trip = (name) => related.find((item) => item.attributes?.trip === name)?.attributes;
+    const anchor = selected?.attributes || {};
+    return {
+      weatherEntity,
+      threshold: Number(anchor.heavy_rain_threshold ?? related.find((item) => item.attributes?.heavy_rain_threshold !== undefined)?.attributes?.heavy_rain_threshold ?? 2),
+      morningStart: trip("morning")?.trip_start,
+      morningEnd: trip("morning")?.trip_end,
+      afternoonStart: trip("afternoon")?.trip_start,
+      afternoonEnd: trip("afternoon")?.trip_end,
+    };
+  }
+
   _render() {
     if (!this.shadowRoot || !this._config) return;
-    const state = this._hass?.states?.[this._config.entity];
+    const { weatherEntity, threshold } = this._integrationSettings();
+    const state = this._hass?.states?.[weatherEntity];
     const display = this._forecast.slice(0, this._config.hours_to_show);
     const exampleMode = Boolean(this._config.example_data);
     const precipitationUnit = exampleMode ? "mm" : (state?.attributes?.precipitation_unit || "mm");
     const temperatureUnit = state?.attributes?.temperature_unit || this._hass?.config?.unit_system?.temperature || "°C";
     const title = this._config.name || state?.attributes?.friendly_name || "Weather and school rain forecast";
     const subtitle = display.length
-      ? `${exampleMode ? "EXAMPLE DATA · " : ""}${display.length} hour forecast${this._config.heavy_rain_threshold > 0 ? ` · Heavy rain ≥ ${this._config.heavy_rain_threshold} mm/h` : ""}`
+      ? `${exampleMode ? "EXAMPLE DATA · " : ""}${display.length} hour forecast${threshold > 0 ? ` · Heavy rain ≥ ${threshold} mm/h` : ""}`
       : "Hourly forecast";
     const body = this._loading
       ? '<div class="message" role="status">Loading hourly forecast…</div>'
@@ -267,11 +272,37 @@ export class WeatherRainSchoolCard extends BaseElement {
       <style>${this._styles()}</style>
       <ha-card>
         <header><div><h2>${escapeText(title)}</h2><p>${escapeText(subtitle)}</p></div><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon></header>
+        ${this._integrationSummary(exampleMode ? null : weatherEntity)}
         ${body}
       </ha-card>`;
   }
 
+  _integrationSummary(weatherEntity) {
+    if (!weatherEntity || !this._hass?.states) return "";
+    const related = Object.values(this._hass.states).filter((item) => item.attributes?.weather_entity === weatherEntity);
+    if (!related.length) return "";
+    const byMetric = (metric) => related.find((item) => item.attributes?.metric === metric);
+    const value = (metric) => byMetric(metric)?.state;
+    const trip = (name) => related.find((item) => item.attributes?.trip === name && item.attributes?.metric === `${name}_rain_expected`);
+    const rainToday = byMetric("rain_expected_today")?.state === "on" ? "Expected" : "Not expected";
+    const morning = trip("morning")?.state === "on" ? "Heavy rain expected" : "No heavy rain expected";
+    const afternoon = trip("afternoon")?.state === "on" ? "Heavy rain expected" : "No heavy rain expected";
+    const total = value("rain_today_total");
+    const peakTime = value("rain_today_peak_hour");
+    const peakAmount = value("rain_today_peak_amount");
+    const chanceEntity = related.find((item) => item.attributes?.rain_chance_entity)?.attributes?.rain_chance_entity;
+    const chance = chanceEntity ? this._hass.states[chanceEntity]?.state : null;
+    return `<section class="forecast-summary" aria-label="Rain summary">
+      <div class="summary-row"><span>Rain today</span><strong>${escapeText(rainToday)}</strong></div>
+      <div class="summary-row"><span>Expected total today</span><strong>${escapeText(total ?? "—")} mm</strong></div>
+      <div class="summary-row"><span>Peak rainfall</span><strong>${escapeText(peakTime ?? "—")} · ${escapeText(peakAmount ?? "—")} mm</strong></div>
+      <div class="summary-row"><span>Rainchance 1d</span><strong>${escapeText(chance ?? "—")}%</strong></div>
+      <div class="trip-summary"><span class="${trip("morning")?.state === "on" ? "trip-risk" : ""}">Morning trip: ${escapeText(morning)}</span><span class="${trip("afternoon")?.state === "on" ? "trip-risk" : ""}">Afternoon trip: ${escapeText(afternoon)}</span></div>
+    </section>`;
+  }
+
   _chart(forecast, precipitationUnit, temperatureUnit) {
+    const { threshold, morningStart, morningEnd, afternoonStart, afternoonEnd } = this._integrationSettings();
     const width = Math.max(520, forecast.length * 38);
     const height = 238;
     const pad = { left: 58, right: 58, top: 16, bottom: 34 };
@@ -279,7 +310,7 @@ export class WeatherRainSchoolCard extends BaseElement {
     const plotHeight = height - pad.top - pad.bottom;
     const slot = plotWidth / forecast.length;
     const rainValues = forecast.map((item) => precipitationInMillimeters(item.precipitation, precipitationUnit));
-    const maxRainValue = Math.max(this._config.heavy_rain_threshold || 0, ...rainValues.filter(Number.isFinite), 1);
+    const maxRainValue = Math.max(threshold || 0, ...rainValues.filter(Number.isFinite), 1);
     const rainMax = Math.max(1, Math.ceil(maxRainValue * 1.15 * 2) / 2);
     const temperatures = forecast.map((item) => safeNumber(item.temperature)).filter((value) => value !== null);
     const lowTemp = temperatures.length ? Math.min(...temperatures) : 0;
@@ -290,8 +321,8 @@ export class WeatherRainSchoolCard extends BaseElement {
     const x = (index) => pad.left + slot * (index + 0.5);
     const rainY = (value) => pad.top + plotHeight * (1 - value / rainMax);
     const tempY = (value) => pad.top + plotHeight * (1 - (value - tempMin) / (tempMax - tempMin));
-    const morning = getTimeWindowSegments(forecast, this._config.morning_start, this._config.morning_end);
-    const afternoon = getTimeWindowSegments(forecast, this._config.afternoon_start, this._config.afternoon_end);
+    const morning = getTimeWindowSegments(forecast, morningStart, morningEnd);
+    const afternoon = getTimeWindowSegments(forecast, afternoonStart, afternoonEnd);
     const commuteRects = [...morning.map((segment) => ({ ...segment, kind: "morning" })), ...afternoon.map((segment) => ({ ...segment, kind: "afternoon" }))]
       .map(({ index, from, to, kind }) => `<rect class="commute ${kind}" x="${(pad.left + index * slot + from * slot).toFixed(2)}" y="${pad.top}" width="${((to - from) * slot).toFixed(2)}" height="${plotHeight}" rx="4"><title>${kind === "morning" ? "Morning" : "Afternoon"} school travel</title></rect>`).join("");
     const grid = [0, 0.5, 1].map((fraction) => {
@@ -306,7 +337,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       if (value === null) return "";
       const barWidth = Math.min(18, slot * 0.58);
       const y = rainY(value);
-      const isHeavy = this._config.heavy_rain_threshold > 0 && value >= this._config.heavy_rain_threshold;
+      const isHeavy = threshold > 0 && value >= threshold;
       const date = new Date(item.datetime);
       const label = Number.isFinite(date.getTime()) ? date.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "Forecast";
       return `<rect class="rain-bar${isHeavy ? " heavy" : ""}" x="${(x(index) - barWidth / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${Math.max(1, pad.top + plotHeight - y).toFixed(2)}" rx="3"><title>${escapeText(label)} · ${value.toFixed(1)} mm${isHeavy ? " · Heavy rain" : ""}</title></rect>`;
@@ -330,7 +361,7 @@ export class WeatherRainSchoolCard extends BaseElement {
     }).join("");
     const heavyRainAnnotations = forecast.map((item, index) => {
       const value = rainValues[index];
-      if (value === null || this._config.heavy_rain_threshold <= 0 || value < this._config.heavy_rain_threshold) return "";
+      if (value === null || threshold <= 0 || value < threshold) return "";
       const barTop = rainY(value);
       const umbrellaY = Math.min(pad.top + plotHeight - 22, barTop + 16);
       const labelY = Math.max(pad.top + 10, barTop - 5);
@@ -364,6 +395,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       :host{display:block;color:var(--primary-text-color);--rain:#64aef5;--heavy:#e44d5a;--temp:#f2994a;--grid:var(--divider-color,#e5e7eb)}
       ha-card{overflow:hidden;padding:18px 16px 14px;background:var(--ha-card-background,var(--card-background-color,#fff))}
       header{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}h2{font-size:var(--ha-font-size-xl,20px);line-height:1.2;font-weight:600;margin:0}header p{font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color);margin:5px 0 0}header ha-icon{color:var(--rain);--mdc-icon-size:26px}
+      .forecast-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 16px;padding:10px 12px;margin:10px 0 14px;border-radius:8px;background:var(--secondary-background-color,rgba(127,127,127,.08));font-size:12px}.summary-row{display:flex;justify-content:space-between;gap:8px}.summary-row span{color:var(--secondary-text-color)}.summary-row strong{font-weight:600;text-align:right}.trip-summary{display:flex;grid-column:1/-1;justify-content:space-between;gap:8px;border-top:1px solid var(--divider-color);padding-top:7px}.trip-risk{color:var(--error-color,#b3261e);font-weight:700}
       .chart-wrap{position:relative;padding-top:24px}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--secondary-text-color);margin:0 2px 5px}.legend-item{display:flex;align-items:center;gap:6px}.legend-item i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--rain)}.legend-item .temp-swatch{height:3px;border-radius:2px;background:var(--temp)}.legend-item .commute-swatch{background:rgba(255,193,7,.2);border:1px solid rgba(255,193,7,.5)}
       .icon-row{position:absolute;left:0;right:0;top:47px;height:18px;pointer-events:none}.forecast-icon{position:absolute;transform:translateX(-50%);--mdc-icon-size:16px;color:var(--secondary-text-color)}
       .chart{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3 4}.axis{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.rain-axis,.temp-axis{font-size:10px}.axis-title{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.time-axis{font-size:10px}.commute{fill:rgba(255,193,7,.12)}.commute.afternoon{fill:rgba(255,193,7,.12)}.rain-bar{fill:var(--rain);opacity:.88}.rain-bar.heavy{fill:var(--heavy);opacity:1}.temperature-line{fill:none;stroke:var(--temp);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.temperature-dot{fill:var(--temp);stroke:var(--card-background-color,#fff);stroke-width:1.5}.heavy-rain-value{fill:#fff;font:700 9px var(--paper-font-body1_-_font-family,Arial,sans-serif);paint-order:stroke;stroke:#9b2530;stroke-width:2px;stroke-linejoin:round}.umbrella-icon{fill:#fff;stroke:#9b2530;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke}.umbrella-ribs{fill:none}
@@ -381,7 +413,7 @@ if (globalThis.customElements && !customElements.get(CARD_TAG)) {
     name: "Weather Rain School Card",
     description: "Hourly rain forecast with school commute windows.",
     documentationURL: "https://github.com/djm300/lovelace-weather-rain-school-card#readme",
-    getEntitySuggestion: (_hass, entityId) => entityId.startsWith("weather.")
+    getEntitySuggestion: (hass, entityId) => entityId.startsWith("binary_sensor.") && hass.states?.[entityId]?.attributes?.weather_entity
       ? { config: { type: `custom:${CARD_TAG}`, entity: entityId } }
       : null,
   });

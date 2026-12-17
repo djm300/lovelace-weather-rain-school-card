@@ -1,42 +1,44 @@
-# Weather Rain School Card
+# Weather Rain School
 
-A Home Assistant Lovelace card for hourly weather, rain in mm, heavy-rain highlighting, and school commute windows.
+A Home Assistant custom integration that fetches hourly forecasts from an existing weather entity, creates rain and school-trip sensors, and bundles a Lovelace forecast card.
 
 ## Install with HACS
 
-This repository is a HACS dashboard plugin. Add `djm300/lovelace-weather-rain-school-card` as a custom repository in HACS, choose the **Dashboard** category, and install it. Add the resource URL shown by HACS as a JavaScript module if HACS does not add it automatically.
+1. If you added the old card repository to HACS as a **Dashboard**, remove that listing. Add `djm300/lovelace-weather-rain-school-card` as a custom repository, choosing **Integration**.
+2. Install **Weather Rain School** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration**, search for **Weather Rain School**, and choose the weather entity, optional existing rain-chance sensor, heavy-rain threshold, and school trip times.
+4. Add the bundled card to a dashboard. The JavaScript module is registered automatically by the integration.
 
-## Manual installation
+The settings can be changed from the integration's **Configure** screen. The integration refreshes forecasts every 30 minutes.
 
-Copy `dist/weather-rain-school-card.js` to `/config/www/weather-rain-school-card.js`, then add `/local/weather-rain-school-card.js` as a JavaScript module under **Settings → Dashboards → Resources**.
+## Entities
 
-Add the card to a dashboard in YAML mode:
+For the configured weather entity, the integration creates:
+
+- **Regen vandaag**: whether at least 0.1 mm is forecast for the rest of today.
+- **Rain today total**: sum of hourly precipitation remaining today, in mm.
+- **Meeste neerslag rond** and **Neerslag in dat uur**: peak forecast hour and its amount.
+- **Morning school trip heavy rain** and **Afternoon school trip heavy rain**: on when an hourly forecast overlaps the configured trip and meets the threshold.
+- **Morning school trip rainfall** and **Afternoon school trip rainfall**: maximum hourly precipitation during each next trip window, in mm.
+- The existing Buienradar `Rainchance 1d` entity can be selected in the integration and is shown alongside the forecast data; it is not duplicated.
+
+## Lovelace card
+
+Choose one of the integration's school trip binary sensors as the card's **Weather Rain School sensor**. The card finds its weather entity, trip settings, threshold, and optional rain-chance entity from the integration. The remaining card options are display name, forecast length, and the optional example-data toggle.
 
 ```yaml
 type: custom:weather-rain-school-card
-entity: weather.home
+entity: binary_sensor.school_weather_weather_home_morning_school_trip_heavy_rain
 name: School weather
 hours_to_show: 24
-heavy_rain_threshold: 2
-morning_start: "07:30"
-morning_end: "08:15"
-afternoon_start: "15:00"
-afternoon_end: "15:45"
-# Optional: enable the built-in reference-inspired profile.
+# Optional screenshot comparison profile:
 example_data: true
 ```
 
-Set `entity` to any Home Assistant weather entity that provides an hourly forecast. Commute times use local time and are optional. `heavy_rain_threshold` is measured in millimetres per hour. `hours_to_show` can be set from 1 to 48.
-
-The card editor provides selectors for the weather entity, forecast length, rain threshold, commute times, and an **Example data** checkbox. Enable it to compare the bundled 24-hour profile with the reference screenshot; its times shift to start at the current hour and the card shows an **EXAMPLE DATA** label. Disable it to return to the live forecast.
-
-Heavy-rain bars include an umbrella marker and the expected rainfall amount for that hour. Both configured school commute windows use yellow highlighting.
-
-For a reference-inspired 24-hour rain and temperature profile with shifted times and example school commute windows, see [examples/image-like-simulation.yaml](examples/image-like-simulation.yaml). Add the full YAML card configuration to a dashboard to preview it.
+The card shows the daily rain summary and commute risk sensors above the hourly chart. Heavy rainfall bars show an umbrella and the forecast mm amount. Temperature is on the left axis and rainfall on the right.
 
 ## Development
 
 ```sh
-npm test
 npm run build
 ```

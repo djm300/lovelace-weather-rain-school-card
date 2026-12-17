@@ -1,5 +1,5 @@
 {
-  "name": "Weather Rain School Card",
-  "content_in_root": false,
-  "filename": "weather-rain-school-card.js"
+  "name": "Weather Rain School",
+  "homeassistant": "2024.6.0",
+  "render_readme": true
 }

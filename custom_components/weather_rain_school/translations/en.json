@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Weather Rain School",
+        "description": "Choose the weather entity and configure your school commute windows.",
+        "data": {
+          "weather_entity": "Weather entity",
+          "rain_chance_entity": "Existing rain chance sensor (optional)",
+          "heavy_rain_threshold": "Heavy rain threshold (mm/hour)",
+          "morning_start": "Morning school trip start",
+          "morning_end": "Morning school trip end",
+          "afternoon_start": "Afternoon school trip start",
+          "afternoon_end": "Afternoon school trip end"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Weather Rain School settings",
+        "data": {
+          "weather_entity": "Weather entity",
+          "rain_chance_entity": "Existing rain chance sensor (optional)",
+          "heavy_rain_threshold": "Heavy rain threshold (mm/hour)",
+          "morning_start": "Morning school trip start",
+          "morning_end": "Morning school trip end",
+          "afternoon_start": "Afternoon school trip start",
+          "afternoon_end": "Afternoon school trip end"
+        }
+      }
+    }
+  }
+}

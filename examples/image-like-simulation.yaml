@@ -1,12 +1,6 @@
-# Enable the bundled reference-inspired 24-hour profile. Its times shift to
-# start at the current hour each time the preview is loaded.
+# Use the integration's Morning school trip heavy rain sensor.
 type: custom:weather-rain-school-card
-entity: weather.home
+entity: binary_sensor.school_weather_weather_home_morning_school_trip_heavy_rain
 name: School weather example
 hours_to_show: 24
-heavy_rain_threshold: 2
-morning_start: "07:30:00"
-morning_end: "08:15:00"
-afternoon_start: "15:00:00"
-afternoon_end: "15:45:00"
 example_data: true

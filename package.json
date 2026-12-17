@@ -1,7 +1,6 @@
 {
-  "name": "lovelace-weather-rain-school-card",
-  "version": "0.2.3",
-  "private": true,
+  "name": "weather-rain-school",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "build": "mkdir -p dist && cp src/weather-rain-school-card.js dist/weather-rain-school-card.js",
