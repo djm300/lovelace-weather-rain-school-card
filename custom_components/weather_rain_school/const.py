@@ -4,7 +4,6 @@ from datetime import timedelta
 DOMAIN = "weather_rain_school"
 PLATFORMS = ["binary_sensor", "sensor"]
 CONF_WEATHER_ENTITY = "weather_entity"
-CONF_RAIN_CHANCE_ENTITY = "rain_chance_entity"
 CONF_THRESHOLD = "heavy_rain_threshold"
 CONF_MORNING_START = "morning_start"
 CONF_MORNING_END = "morning_end"

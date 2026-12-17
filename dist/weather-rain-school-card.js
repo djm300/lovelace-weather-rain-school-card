@@ -290,13 +290,15 @@ export class WeatherRainSchoolCard extends BaseElement {
     const total = value("rain_today_total");
     const peakTime = value("rain_today_peak_hour");
     const peakAmount = value("rain_today_peak_amount");
-    const chanceEntity = related.find((item) => item.attributes?.rain_chance_entity)?.attributes?.rain_chance_entity;
-    const chance = chanceEntity ? this._hass.states[chanceEntity]?.state : null;
+    const rawChance = value("rainchance_1d");
+    const chance = rawChance !== "unknown" && rawChance !== "unavailable" && rawChance !== undefined
+      ? `${rawChance}%`
+      : "—";
     return `<section class="forecast-summary" aria-label="Rain summary">
       <div class="summary-row"><span>Rain today</span><strong>${escapeText(rainToday)}</strong></div>
       <div class="summary-row"><span>Expected total today</span><strong>${escapeText(total ?? "—")} mm</strong></div>
       <div class="summary-row"><span>Peak rainfall</span><strong>${escapeText(peakTime ?? "—")} · ${escapeText(peakAmount ?? "—")} mm</strong></div>
-      <div class="summary-row"><span>Rainchance 1d</span><strong>${escapeText(chance ?? "—")}%</strong></div>
+      <div class="summary-row"><span>Rainchance 1d</span><strong>${escapeText(chance)}</strong></div>
       <div class="trip-summary"><span class="${trip("morning")?.state === "on" ? "trip-risk" : ""}">Morning trip: ${escapeText(morning)}</span><span class="${trip("afternoon")?.state === "on" ? "trip-risk" : ""}">Afternoon trip: ${escapeText(afternoon)}</span></div>
     </section>`;
   }

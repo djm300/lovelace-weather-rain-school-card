@@ -10,7 +10,6 @@ from .const import (
     CONF_AFTERNOON_START,
     CONF_MORNING_END,
     CONF_MORNING_START,
-    CONF_RAIN_CHANCE_ENTITY,
     CONF_THRESHOLD,
     CONF_WEATHER_ENTITY,
     DEFAULT_AFTERNOON_END,
@@ -23,11 +22,6 @@ from .const import (
 
 
 def _schema(defaults: dict, include_weather_entity: bool = True) -> vol.Schema:
-    rain_chance_key = (
-        vol.Optional(CONF_RAIN_CHANCE_ENTITY, default=defaults[CONF_RAIN_CHANCE_ENTITY])
-        if defaults.get(CONF_RAIN_CHANCE_ENTITY)
-        else vol.Optional(CONF_RAIN_CHANCE_ENTITY)
-    )
     schema = {
         vol.Required(CONF_THRESHOLD, default=defaults.get(CONF_THRESHOLD, DEFAULT_THRESHOLD)): selector.NumberSelector(
             selector.NumberSelectorConfig(min=0.1, max=50, step=0.1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="mm/h")
@@ -36,7 +30,6 @@ def _schema(defaults: dict, include_weather_entity: bool = True) -> vol.Schema:
         vol.Required(CONF_MORNING_END, default=defaults.get(CONF_MORNING_END, DEFAULT_MORNING_END)): selector.TimeSelector(),
         vol.Required(CONF_AFTERNOON_START, default=defaults.get(CONF_AFTERNOON_START, DEFAULT_AFTERNOON_START)): selector.TimeSelector(),
         vol.Required(CONF_AFTERNOON_END, default=defaults.get(CONF_AFTERNOON_END, DEFAULT_AFTERNOON_END)): selector.TimeSelector(),
-        rain_chance_key: selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
     }
     if include_weather_entity:
         schema[vol.Required(CONF_WEATHER_ENTITY, default=defaults.get(CONF_WEATHER_ENTITY))] = selector.EntitySelector(

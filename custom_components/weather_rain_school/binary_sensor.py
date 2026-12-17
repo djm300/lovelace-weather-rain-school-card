@@ -51,7 +51,7 @@ class RainBinarySensor(CoordinatorEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data
-        attrs = {"weather_entity": data["weather_entity"], "heavy_rain_threshold": data["threshold"], "metric": self._data_key, "rain_chance_entity": data.get("rain_chance_entity")}
+        attrs = {"weather_entity": data["weather_entity"], "heavy_rain_threshold": data["threshold"], "metric": self._data_key}
         if self._trip:
             attrs.update({
                 "trip": self._trip,

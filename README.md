@@ -6,7 +6,7 @@ A Home Assistant custom integration that fetches hourly forecasts from an existi
 
 1. If you added the old card repository to HACS as a **Dashboard**, remove that listing. Add `djm300/lovelace-weather-rain-school-card` as a custom repository, choosing **Integration**.
 2. Install **Weather Rain School** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration**, search for **Weather Rain School**, and choose the weather entity, optional existing rain-chance sensor, heavy-rain threshold, and school trip times.
+3. Go to **Settings → Devices & services → Add integration**, search for **Weather Rain School**, and choose the weather entity, heavy-rain threshold, and school trip times.
 4. Add the bundled card to a dashboard. The JavaScript module is registered automatically by the integration.
 
 The settings can be changed from the integration's **Configure** screen. The integration refreshes forecasts every 30 minutes.
@@ -20,11 +20,11 @@ For the configured weather entity, the integration creates:
 - **Meeste neerslag rond** and **Neerslag in dat uur**: peak forecast hour and its amount.
 - **Morning school trip heavy rain** and **Afternoon school trip heavy rain**: on when an hourly forecast overlaps the configured trip and meets the threshold.
 - **Morning school trip rainfall** and **Afternoon school trip rainfall**: maximum hourly precipitation during each next trip window, in mm.
-- The existing Buienradar `Rainchance 1d` entity can be selected in the integration and is shown alongside the forecast data; it is not duplicated.
+- **Rainchance 1d**: the maximum hourly precipitation probability in the next 24 hours when the weather entity provides that field. If it does not, the sensor reports 100% when any hourly forecast is at least 0.1 mm and otherwise 0%; its `calculation_method` attribute identifies this fallback.
 
 ## Lovelace card
 
-Choose one of the integration's school trip binary sensors as the card's **Weather Rain School sensor**. The card finds its weather entity, trip settings, threshold, and optional rain-chance entity from the integration. The remaining card options are display name, forecast length, and the optional example-data toggle.
+Choose one of the integration's school trip binary sensors as the card's **Weather Rain School sensor**. The card finds its weather entity, trip settings, threshold, and rain chance from the integration. The remaining card options are display name, forecast length, and the optional example-data toggle.
 
 ```yaml
 type: custom:weather-rain-school-card
