@@ -53,48 +53,13 @@ export function getTimeWindowSegments(forecast, start, end) {
   return segments;
 }
 
-export function parseSimulationForecast(simulation, now = new Date()) {
-  if (!simulation || typeof simulation !== "object" || Array.isArray(simulation)) {
-    throw new Error("Simulation data must be an object with a forecast list.");
-  }
-  if (!Array.isArray(simulation.forecast) || simulation.forecast.length === 0) {
-    throw new Error("Add at least one hourly item to simulation.forecast.");
-  }
-
+function getExampleForecast(now = new Date()) {
   const firstHour = new Date(now);
   firstHour.setMinutes(0, 0, 0);
-  return simulation.forecast.map((item, index) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
-      throw new Error(`Simulation forecast item ${index + 1} must be an object.`);
-    }
-    const temperature = safeNumber(item.temperature);
-    const precipitation = safeNumber(item.precipitation);
-    if (item.temperature != null && temperature === null) {
-      throw new Error(`Simulation forecast item ${index + 1} has an invalid temperature.`);
-    }
-    if (item.precipitation != null && (precipitation === null || precipitation < 0)) {
-      throw new Error(`Simulation forecast item ${index + 1} needs a non-negative precipitation amount in mm.`);
-    }
-    if (temperature === null && precipitation === null) {
-      throw new Error(`Simulation forecast item ${index + 1} needs a temperature or precipitation value.`);
-    }
-
-    let datetime = new Date(firstHour.getTime() + index * HOUR_MS);
-    if (item.datetime != null) {
-      const provided = new Date(item.datetime);
-      if (!Number.isFinite(provided.getTime())) {
-        throw new Error(`Simulation forecast item ${index + 1} has an invalid datetime.`);
-      }
-      datetime = provided;
-    }
-
-    return {
-      datetime: datetime.toISOString(),
-      temperature,
-      precipitation,
-      condition: item.condition || "",
-    };
-  });
+  return EXAMPLE_FORECAST.map((item, index) => ({
+    ...item,
+    datetime: new Date(firstHour.getTime() + index * HOUR_MS).toISOString(),
+  }));
 }
 
 function isTime(value) {
@@ -162,10 +127,6 @@ export class WeatherRainSchoolCard extends BaseElement {
             { name: "afternoon_end", selector: { time: {} } },
           ],
         },
-        {
-          name: "simulation",
-          selector: { object: {} },
-        },
       ],
       computeLabel: (field) => ({
         name: "Card name",
@@ -176,11 +137,9 @@ export class WeatherRainSchoolCard extends BaseElement {
         morning_end: "Morning end",
         afternoon_start: "Afternoon start",
         afternoon_end: "Afternoon end",
-        simulation: "Simulation data (optional)",
       })[field.name],
       computeHelper: (field) => {
         if (field.name === "example_data") return "Use the bundled 24-hour reference profile to compare the chart with the screenshot. Times shift to start at the current hour.";
-        if (field.name === "simulation") return "Optional custom test data object. Add a forecast list with temperature and precipitation values; when set, it replaces live weather data unless example data is enabled.";
         return undefined;
       },
     };
@@ -235,17 +194,9 @@ export class WeatherRainSchoolCard extends BaseElement {
 
   _syncSubscription() {
     if (!this._config) return;
-    const hasCustomSimulation = this._config.simulation !== undefined
-      && this._config.simulation !== null
-      && this._config.simulation !== "";
     const hasExampleData = Boolean(this._config.example_data);
-    const hasSimulation = hasExampleData || hasCustomSimulation;
-    const key = hasExampleData
-      ? "example-data"
-      : hasCustomSimulation
-      ? `simulation:${JSON.stringify(this._config.simulation)}`
-      : `weather:${this._config.entity}|hourly`;
-    if (this._subscriptionKey === key && (hasSimulation || this._unsubscribe || this._loading)) return;
+    const key = hasExampleData ? "example-data" : `weather:${this._config.entity}|hourly`;
+    if (this._subscriptionKey === key && (hasExampleData || this._unsubscribe || this._loading)) return;
     this._unsubscribe?.();
     this._unsubscribe = null;
     this._subscriptionKey = key;
@@ -253,12 +204,8 @@ export class WeatherRainSchoolCard extends BaseElement {
     this._error = "";
     const generation = ++this._generation;
 
-    if (hasSimulation) {
-      try {
-        this._forecast = parseSimulationForecast({ forecast: hasExampleData ? EXAMPLE_FORECAST : this._config.simulation.forecast });
-      } catch (error) {
-        this._error = error.message || "Invalid simulation data.";
-      }
+    if (hasExampleData) {
+      this._forecast = getExampleForecast();
       this._loading = false;
       this._render();
       return;
@@ -301,16 +248,12 @@ export class WeatherRainSchoolCard extends BaseElement {
     if (!this.shadowRoot || !this._config) return;
     const state = this._hass?.states?.[this._config.entity];
     const display = this._forecast.slice(0, this._config.hours_to_show);
-    const hasCustomSimulation = this._config.simulation !== undefined
-      && this._config.simulation !== null
-      && this._config.simulation !== "";
-    const simulationMode = Boolean(this._config.example_data) || hasCustomSimulation;
-    const precipitationUnit = simulationMode ? "mm" : (state?.attributes?.precipitation_unit || "mm");
+    const exampleMode = Boolean(this._config.example_data);
+    const precipitationUnit = exampleMode ? "mm" : (state?.attributes?.precipitation_unit || "mm");
     const temperatureUnit = state?.attributes?.temperature_unit || this._hass?.config?.unit_system?.temperature || "°C";
     const title = this._config.name || state?.attributes?.friendly_name || "Weather and school rain forecast";
-    const simulationLabel = this._config.example_data ? "EXAMPLE DATA" : "SIMULATION";
     const subtitle = display.length
-      ? `${simulationMode ? `${simulationLabel} · ` : ""}${display.length} hour forecast${this._config.heavy_rain_threshold > 0 ? ` · Heavy rain ≥ ${this._config.heavy_rain_threshold} mm/h` : ""}`
+      ? `${exampleMode ? "EXAMPLE DATA · " : ""}${display.length} hour forecast${this._config.heavy_rain_threshold > 0 ? ` · Heavy rain ≥ ${this._config.heavy_rain_threshold} mm/h` : ""}`
       : "Hourly forecast";
     const body = this._loading
       ? '<div class="message" role="status">Loading hourly forecast…</div>'
@@ -385,6 +328,14 @@ export class WeatherRainSchoolCard extends BaseElement {
       if (temp === null) return "";
       return `<circle class="temperature-dot" cx="${x(index)}" cy="${tempY(temp)}" r="3.5"><title>${temp.toFixed(1)} ${escapeText(temperatureUnit)}</title></circle>`;
     }).join("");
+    const heavyRainAnnotations = forecast.map((item, index) => {
+      const value = rainValues[index];
+      if (value === null || this._config.heavy_rain_threshold <= 0 || value < this._config.heavy_rain_threshold) return "";
+      const barTop = rainY(value);
+      const umbrellaY = Math.min(pad.top + plotHeight - 22, barTop + 16);
+      const labelY = Math.max(pad.top + 10, barTop - 5);
+      return `<g class="heavy-rain-annotation" aria-label="Heavy rain: ${value.toFixed(1)} millimetres this hour"><title>${value.toFixed(1)} mm expected this hour</title><text class="heavy-rain-value" x="${x(index)}" y="${labelY}" text-anchor="middle">${value.toFixed(1)} mm</text><g class="umbrella-icon" transform="translate(${(x(index) - 7).toFixed(2)} ${umbrellaY.toFixed(2)}) scale(0.58)"><path class="umbrella-canopy" d="M12 3C6.48 3 2 7.48 2 13h20C22 7.48 17.52 3 12 3Z"/><path class="umbrella-ribs" d="M12 3v10M7 5.2V13M17 5.2V13M12 13v6a2 2 0 0 0 4 0"/></g></g>`;
+    }).join("");
     const timeLabels = forecast.map((item, index) => {
       const date = new Date(item.datetime);
       if (index % Math.max(1, Math.ceil(forecast.length / 8)) !== 0 || !Number.isFinite(date.getTime())) return "";
@@ -402,7 +353,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       <div class="legend"><span class="legend-item"><i class="rain-swatch"></i>Rain (mm)</span>${tempLegend}${commuteLegend}</div>
       <div class="icon-row" aria-hidden="true">${icons}</div>
       <svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Hourly forecast with temperature in ${escapeText(temperatureUnit)} on the left axis and rainfall in millimetres on the right axis">
-        ${grid}${commuteRects}${bars}${temperatureLine}${dots}${axisTitles}${timeLabels}
+        ${grid}${commuteRects}${bars}${temperatureLine}${dots}${heavyRainAnnotations}${axisTitles}${timeLabels}
       </svg>
       <div class="chart-foot"><span>Rain per hour (mm)</span><span>Commute windows use local time</span></div>
     </div>`;
@@ -415,7 +366,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       header{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}h2{font-size:var(--ha-font-size-xl,20px);line-height:1.2;font-weight:600;margin:0}header p{font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color);margin:5px 0 0}header ha-icon{color:var(--rain);--mdc-icon-size:26px}
       .chart-wrap{position:relative;padding-top:24px}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--secondary-text-color);margin:0 2px 5px}.legend-item{display:flex;align-items:center;gap:6px}.legend-item i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--rain)}.legend-item .temp-swatch{height:3px;border-radius:2px;background:var(--temp)}.legend-item .commute-swatch{background:rgba(255,193,7,.2);border:1px solid rgba(255,193,7,.5)}
       .icon-row{position:absolute;left:0;right:0;top:47px;height:18px;pointer-events:none}.forecast-icon{position:absolute;transform:translateX(-50%);--mdc-icon-size:16px;color:var(--secondary-text-color)}
-      .chart{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3 4}.axis{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.rain-axis,.temp-axis{font-size:10px}.axis-title{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.time-axis{font-size:10px}.commute{fill:rgba(255,193,7,.12)}.commute.afternoon{fill:rgba(3,169,244,.1)}.rain-bar{fill:var(--rain);opacity:.88}.rain-bar.heavy{fill:var(--heavy);opacity:1}.temperature-line{fill:none;stroke:var(--temp);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.temperature-dot{fill:var(--temp);stroke:var(--card-background-color,#fff);stroke-width:1.5}
+      .chart{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3 4}.axis{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.rain-axis,.temp-axis{font-size:10px}.axis-title{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.time-axis{font-size:10px}.commute{fill:rgba(255,193,7,.12)}.commute.afternoon{fill:rgba(255,193,7,.12)}.rain-bar{fill:var(--rain);opacity:.88}.rain-bar.heavy{fill:var(--heavy);opacity:1}.temperature-line{fill:none;stroke:var(--temp);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.temperature-dot{fill:var(--temp);stroke:var(--card-background-color,#fff);stroke-width:1.5}.heavy-rain-value{fill:#fff;font:700 9px var(--paper-font-body1_-_font-family,Arial,sans-serif);paint-order:stroke;stroke:#9b2530;stroke-width:2px;stroke-linejoin:round}.umbrella-icon{fill:#fff;stroke:#9b2530;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;paint-order:stroke}.umbrella-ribs{fill:none}
       .chart-foot{display:flex;justify-content:space-between;gap:8px;margin:2px 2px 0;color:var(--secondary-text-color);font-size:11px}.message{padding:26px 8px;color:var(--secondary-text-color);font-size:14px}.message.error{color:var(--error-color,#b3261e)}
       @media(max-width:500px){ha-card{padding:14px 10px 12px}.legend{gap:9px;font-size:11px}.chart-foot{font-size:10px}}
     `;

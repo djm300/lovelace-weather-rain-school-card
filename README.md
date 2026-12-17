@@ -28,9 +28,9 @@ example_data: true
 
 Set `entity` to any Home Assistant weather entity that provides an hourly forecast. Commute times use local time and are optional. `heavy_rain_threshold` is measured in millimetres per hour. `hours_to_show` can be set from 1 to 48.
 
-The card editor provides selectors for the weather entity, forecast length, rain threshold, commute times, and an **Example data** checkbox. Enable it to compare the bundled 24-hour profile with the reference screenshot; its times shift to start at the current hour and the card shows an **EXAMPLE DATA** label. This takes precedence over live or custom simulation data.
+The card editor provides selectors for the weather entity, forecast length, rain threshold, commute times, and an **Example data** checkbox. Enable it to compare the bundled 24-hour profile with the reference screenshot; its times shift to start at the current hour and the card shows an **EXAMPLE DATA** label. Disable it to return to the live forecast.
 
-The optional custom simulation object accepts `forecast` rows with `temperature` in the Home Assistant temperature unit, `precipitation` in mm, and an optional weather `condition`. When present, it replaces the live forecast and adds a **SIMULATION** label. Omit each row's `datetime` to place simulated hours starting at the current hour.
+Heavy-rain bars include an umbrella marker and the expected rainfall amount for that hour. Both configured school commute windows use yellow highlighting.
 
 For a reference-inspired 24-hour rain and temperature profile with shifted times and example school commute windows, see [examples/image-like-simulation.yaml](examples/image-like-simulation.yaml). Add the full YAML card configuration to a dashboard to preview it.
 

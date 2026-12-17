@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getTimeWindowSegments,
-  parseSimulationForecast,
   precipitationInMillimeters,
   WeatherRainSchoolCard,
 } from "../src/weather-rain-school-card.js";
@@ -44,30 +43,10 @@ test("commute windows that cross midnight are supported", () => {
   ]);
 });
 
-test("simulation input becomes an hourly mm and temperature forecast", () => {
-  const forecast = parseSimulationForecast({
-    forecast: [
-      { temperature: 8, precipitation: 0, condition: "cloudy" },
-      { temperature: 7, precipitation: 3.2, condition: "rainy" },
-    ],
-  }, new Date("2026-12-17T12:34:00Z"));
-
-  assert.deepEqual(forecast.map(({ datetime, temperature, precipitation, condition }) => ({
-    datetime, temperature, precipitation, condition,
-  })), [
-    { datetime: "2026-12-17T12:00:00.000Z", temperature: 8, precipitation: 0, condition: "cloudy" },
-    { datetime: "2026-12-17T13:00:00.000Z", temperature: 7, precipitation: 3.2, condition: "rainy" },
-  ]);
-});
-
-test("simulation input rejects invalid hourly precipitation", () => {
-  assert.throws(() => parseSimulationForecast({ forecast: [{ temperature: 8, precipitation: -1 }] }), /non-negative/);
-});
-
-test("visual editor exposes the card parameters and simulation input", () => {
+test("visual editor exposes the card parameters and example data switch", () => {
   const schema = WeatherRainSchoolCard.getConfigForm().schema;
   const fields = schema.flatMap((field) => field.schema || [field]).map((field) => field.name);
-  for (const field of ["entity", "name", "hours_to_show", "heavy_rain_threshold", "morning_start", "morning_end", "afternoon_start", "afternoon_end", "simulation"]) {
+  for (const field of ["entity", "name", "hours_to_show", "heavy_rain_threshold", "example_data", "morning_start", "morning_end", "afternoon_start", "afternoon_end"]) {
     assert.ok(fields.includes(field), `missing editor field: ${field}`);
   }
   assert.equal(WeatherRainSchoolCard.getStubConfig({}, ["weather.home"]).entity, "weather.home");
