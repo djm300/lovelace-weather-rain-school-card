@@ -18,7 +18,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         ForecastSensor(coordinator, entry, "rain_today_peak_amount", "Neerslag in dat uur", "rain_today_peak_amount", "mdi:weather-lightning-rainy", unit="mm"),
         ForecastSensor(coordinator, entry, "morning_max_precipitation", "Morning school trip rainfall", "morning_max_precipitation", "mdi:weather-pouring", unit="mm"),
         ForecastSensor(coordinator, entry, "afternoon_max_precipitation", "Afternoon school trip rainfall", "afternoon_max_precipitation", "mdi:weather-pouring", unit="mm"),
-        ForecastSensor(coordinator, entry, "rainchance_1d", "Rainchance 1d", "rainchance_1d", "mdi:weather-pouring", unit="%"),
     ])
 
 
@@ -58,16 +57,6 @@ class ForecastSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         data = self.coordinator.data
         attrs = {"weather_entity": data["weather_entity"], "metric": self._data_key}
-        if self._data_key == "rainchance_1d":
-            attrs.update({
-                "calculation_method": (
-                    "Maximum hourly precipitation probability"
-                    if data["rainchance_1d_method"] == "hourly_probability"
-                    else "100% if any hourly forecast is at least 0.1 mm, otherwise 0% (weather entity provides no probability field)"
-                ),
-                "forecast_hours": data["rainchance_1d_forecast_hours"],
-                "hours_with_rain_forecast": data["rainchance_1d_rainy_hours"],
-            })
         if self._data_key.startswith("morning_"):
             attrs.update({"trip": "morning", "trip_start": data["morning_start"], "trip_end": data["morning_end"], "heavy_rain_threshold_mm_h": data["threshold"]})
         elif self._data_key.startswith("afternoon_"):

@@ -17,14 +17,13 @@ For the configured weather entity, the integration creates:
 
 - **Regen vandaag**: whether at least 0.1 mm is forecast for the rest of today.
 - **Rain today total**: sum of hourly precipitation remaining today, in mm.
-- **Meeste neerslag rond** and **Neerslag in dat uur**: peak forecast hour and its amount.
+- **Meeste neerslag rond** and **Neerslag in dat uur**: peak hourly precipitation in mm and its forecast hour.
 - **Morning school trip heavy rain** and **Afternoon school trip heavy rain**: on when an hourly forecast overlaps the configured trip and meets the threshold.
 - **Morning school trip rainfall** and **Afternoon school trip rainfall**: maximum hourly precipitation during each next trip window, in mm.
-- **Rainchance 1d**: the maximum hourly precipitation probability in the next 24 hours when the weather entity provides that field. If it does not, the sensor reports 100% when any hourly forecast is at least 0.1 mm and otherwise 0%; its `calculation_method` attribute identifies this fallback.
 
 ## Lovelace card
 
-Choose one of the integration's school trip binary sensors as the card's **Weather Rain School sensor**. The card finds its weather entity, trip settings, threshold, and rain chance from the integration. The remaining card options are display name, forecast length, and the optional example-data toggle.
+Choose one of the integration's school trip binary sensors as the card's **Weather Rain School sensor**. The card finds its weather entity, trip settings, and threshold from the integration. The remaining card options are display name, forecast length, and the optional example-data toggle.
 
 ```yaml
 type: custom:weather-rain-school-card

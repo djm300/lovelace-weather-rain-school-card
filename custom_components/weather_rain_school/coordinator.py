@@ -97,30 +97,6 @@ class WeatherRainSchoolCoordinator(DataUpdateCoordinator):
                 current.append((instant, amount))
         peak_amount = max((amount for _, amount in current), default=0.0)
         peak = next((instant for instant, amount in current if amount == peak_amount and amount > 0), None)
-        probability_end = now + timedelta(hours=24)
-        probabilities = []
-        rainy_hours = 0
-        forecast_hours = 0
-        for item in forecast:
-            try:
-                instant = dt_util.as_local(dt_util.parse_datetime(item["datetime"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-            if not now <= instant < probability_end:
-                continue
-            forecast_hours += 1
-            try:
-                amount = _mm(item.get("precipitation", 0), unit)
-                if amount >= 0.1:
-                    rainy_hours += 1
-            except (TypeError, ValueError):
-                pass
-            try:
-                probability = float(item["precipitation_probability"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            if 0 <= probability <= 100:
-                probabilities.append(probability)
         morning_peak, morning_rain, morning_forecast = _trip_values(
             forecast, now, self.settings[CONF_MORNING_START], self.settings[CONF_MORNING_END], unit
         )
@@ -152,10 +128,6 @@ class WeatherRainSchoolCoordinator(DataUpdateCoordinator):
             "rain_today_total": sum(amount for _, amount in current),
             "rain_today_peak_hour": peak.strftime("%H:%M") if peak else "No rain expected",
             "rain_today_peak_amount": peak_amount,
-            "rainchance_1d": max(probabilities) if probabilities else (100.0 if rainy_hours else 0.0),
-            "rainchance_1d_method": "hourly_probability" if probabilities else "precipitation_present_fallback",
-            "rainchance_1d_rainy_hours": rainy_hours,
-            "rainchance_1d_forecast_hours": forecast_hours,
             "morning_max_precipitation": morning_peak,
             "morning_rain_expected": morning_peak >= threshold,
             "morning_any_precipitation": morning_rain,
