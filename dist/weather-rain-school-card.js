@@ -311,7 +311,7 @@ export class WeatherRainSchoolCard extends BaseElement {
   _chart(forecast, precipitationUnit, temperatureUnit) {
     const width = Math.max(520, forecast.length * 38);
     const height = 238;
-    const pad = { left: 44, right: 42, top: 16, bottom: 34 };
+    const pad = { left: 58, right: 58, top: 16, bottom: 34 };
     const plotWidth = width - pad.left - pad.right;
     const plotHeight = height - pad.top - pad.bottom;
     const slot = plotWidth / forecast.length;
@@ -335,8 +335,9 @@ export class WeatherRainSchoolCard extends BaseElement {
       const y = pad.top + plotHeight * fraction;
       const rainValue = (rainMax * (1 - fraction)).toFixed(1);
       const temperatureValue = (tempMax - (tempMax - tempMin) * fraction).toFixed(1);
-      return `<line class="grid" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}"/><text class="axis rain-axis" x="${pad.left - 7}" y="${y + 4}" text-anchor="end">${rainValue}</text><text class="axis temp-axis" x="${width - pad.right + 7}" y="${y + 4}">${temperatureValue}</text>`;
+      return `<line class="grid" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}"/><text class="axis temp-axis" x="${pad.left - 7}" y="${y + 4}" text-anchor="end">${temperatureValue}</text><text class="axis rain-axis" x="${width - pad.right + 7}" y="${y + 4}">${rainValue}</text>`;
     }).join("");
+    const axisTitles = `<text class="axis-title" transform="translate(14 ${pad.top + plotHeight / 2}) rotate(-90)" text-anchor="middle">Temperature (${escapeText(temperatureUnit)})</text><text class="axis-title" transform="translate(${width - 14} ${pad.top + plotHeight / 2}) rotate(90)" text-anchor="middle">Rainfall (mm)</text>`;
     const bars = forecast.map((item, index) => {
       const value = rainValues[index];
       if (value === null) return "";
@@ -380,8 +381,8 @@ export class WeatherRainSchoolCard extends BaseElement {
     return `<div class="chart-wrap">
       <div class="legend"><span class="legend-item"><i class="rain-swatch"></i>Rain (mm)</span>${tempLegend}${commuteLegend}</div>
       <div class="icon-row" aria-hidden="true">${icons}</div>
-      <svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Hourly rain and temperature forecast">
-        ${grid}${commuteRects}${bars}${temperatureLine}${dots}${timeLabels}
+      <svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Hourly forecast with temperature in ${escapeText(temperatureUnit)} on the left axis and rainfall in millimetres on the right axis">
+        ${grid}${commuteRects}${bars}${temperatureLine}${dots}${axisTitles}${timeLabels}
       </svg>
       <div class="chart-foot"><span>Rain per hour (mm)</span><span>Commute windows use local time</span></div>
     </div>`;
@@ -394,7 +395,7 @@ export class WeatherRainSchoolCard extends BaseElement {
       header{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}h2{font-size:var(--ha-font-size-xl,20px);line-height:1.2;font-weight:600;margin:0}header p{font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color);margin:5px 0 0}header ha-icon{color:var(--rain);--mdc-icon-size:26px}
       .chart-wrap{position:relative;padding-top:24px}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--secondary-text-color);margin:0 2px 5px}.legend-item{display:flex;align-items:center;gap:6px}.legend-item i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--rain)}.legend-item .temp-swatch{height:3px;border-radius:2px;background:var(--temp)}.legend-item .commute-swatch{background:rgba(255,193,7,.2);border:1px solid rgba(255,193,7,.5)}
       .icon-row{position:absolute;left:0;right:0;top:47px;height:18px;pointer-events:none}.forecast-icon{position:absolute;transform:translateX(-50%);--mdc-icon-size:16px;color:var(--secondary-text-color)}
-      .chart{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3 4}.axis{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.rain-axis,.temp-axis{font-size:10px}.time-axis{font-size:10px}.commute{fill:rgba(255,193,7,.12)}.commute.afternoon{fill:rgba(3,169,244,.1)}.rain-bar{fill:var(--rain);opacity:.88}.rain-bar.heavy{fill:var(--heavy);opacity:1}.temperature-line{fill:none;stroke:var(--temp);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.temperature-dot{fill:var(--temp);stroke:var(--card-background-color,#fff);stroke-width:1.5}
+      .chart{display:block;width:100%;height:auto;overflow:visible}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3 4}.axis{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.rain-axis,.temp-axis{font-size:10px}.axis-title{fill:var(--secondary-text-color);font:11px var(--paper-font-body1_-_font-family,Arial,sans-serif)}.time-axis{font-size:10px}.commute{fill:rgba(255,193,7,.12)}.commute.afternoon{fill:rgba(3,169,244,.1)}.rain-bar{fill:var(--rain);opacity:.88}.rain-bar.heavy{fill:var(--heavy);opacity:1}.temperature-line{fill:none;stroke:var(--temp);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.temperature-dot{fill:var(--temp);stroke:var(--card-background-color,#fff);stroke-width:1.5}
       .chart-foot{display:flex;justify-content:space-between;gap:8px;margin:2px 2px 0;color:var(--secondary-text-color);font-size:11px}.message{padding:26px 8px;color:var(--secondary-text-color);font-size:14px}.message.error{color:var(--error-color,#b3261e)}
       @media(max-width:500px){ha-card{padding:14px 10px 12px}.legend{gap:9px;font-size:11px}.chart-foot{font-size:10px}}
     `;
