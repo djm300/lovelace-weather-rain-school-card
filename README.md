@@ -37,6 +37,8 @@ Set `entity` to any Home Assistant weather entity that provides an hourly foreca
 
 The card editor provides selectors for the weather entity, forecast length, rain threshold, and commute times. Its optional simulation object accepts `forecast` rows with `temperature` in the Home Assistant temperature unit, `precipitation` in mm, and an optional weather `condition`. When simulation data is present, it replaces the live forecast and adds a **SIMULATION** label to the card. Omit each row's `datetime` to place the simulated hours starting at the current hour.
 
+For a reference-inspired 24-hour rain and temperature profile with shifted times and example school commute windows, see [examples/image-like-simulation.yaml](examples/image-like-simulation.yaml). Add the full YAML card configuration to a dashboard to preview it.
+
 ## Development
 
 ```sh
